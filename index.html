@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>异构多机器人任务图闭环原型</title>
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <div>
+      <p class="eyebrow">毕业设计中期成果 · 真实 LLM Agent 闭环</p>
+      <h1>真实大模型 Agent 驱动的任务图生成、契约映射与局部恢复原型</h1>
+      <p class="subtitle">前端调用真实后端 API；后端调用 OpenAI Responses API 运行多个 Agent，并结合确定性校验/契约/恢复工具输出闭环产物。</p>
+    </div>
+    <div class="hero-card">
+      <span class="status-dot"></span>
+      <strong>真实 API Agent</strong>
+      <small>OpenAI API · 工具约束层 · 6 类产物</small>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel status-panel">
+      <h2>0. Java 后端连接状态</h2>
+      <div id="backendStatus"></div>
+    </section>
+
+    <section class="panel input-panel">
+      <div class="section-title">
+        <div>
+          <h2>1. 自然语言任务输入</h2>
+          <p>示例覆盖巡检、条件触发、异构机器人协作和低电量局部恢复。</p>
+        </div>
+        <button id="runBtn">运行闭环流程</button>
+      </div>
+      <textarea id="taskText"></textarea>
+      <div class="quick-actions sample-actions" id="sampleActions">
+        <span class="sample-loading">正在从后端加载任务样例...</span>
+      </div>
+    </section>
+
+    <section class="panel contract-panel">
+      <div class="section-title">
+        <div>
+          <h2>2. 能力契约配置</h2>
+          <p>直接编辑机器人能力契约 JSON，保存后写入后端本地 <code>data/contracts.json</code>，任务映射立即使用新配置。</p>
+        </div>
+        <div class="quick-actions compact-actions">
+          <button class="ghost" id="reloadContractsBtn">重新加载契约</button>
+          <button id="saveContractsBtn">保存契约 JSON</button>
+        </div>
+      </div>
+      <div id="contractStatus" class="contract-status">等待加载能力契约。</div>
+      <textarea id="contractEditor" class="json-editor" spellcheck="false"></textarea>
+    </section>
+
+    <section class="panel">
+      <div class="section-title">
+        <div>
+          <h2>3. 当前运行日志</h2>
+          <p>实时显示后端每个 Agent / 工具环节的输入、输出与耗时，便于判断等待卡在哪一步。</p>
+        </div>
+        <span id="runLogSummary" class="badge muted">等待运行</span>
+      </div>
+      <div id="runLog" class="run-log"></div>
+    </section>
+
+    <section class="grid two">
+      <div class="panel">
+        <h2>4. 真实 Agent / 工具调用状态</h2>
+        <div id="agentTimeline" class="timeline"></div>
+      </div>
+      <div class="panel">
+        <h2>5. 当前最终产物</h2>
+        <div id="artifactList" class="artifacts"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-title">
+        <div>
+          <h2>6. EvidenceTaskGraph 可视化</h2>
+          <p>节点表示任务，边表示顺序/条件/并行/恢复关系；点击节点或边可查看原文证据。</p>
+        </div>
+        <div class="legend">
+          <span><i class="node uav"></i>UAV</span>
+          <span><i class="node ugv"></i>UGV</span>
+          <span><i class="node dog"></i>DOG</span>
+          <span><i class="edge-line"></i>依赖/条件</span>
+        </div>
+      </div>
+      <div class="graph-layout">
+        <div id="graph" class="graph"></div>
+        <aside class="detail-card">
+          <h3>证据与字段详情</h3>
+          <div id="detail">点击任务节点查看 evidence_span、参数和接口绑定。</div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="grid two">
+      <div class="panel">
+        <h2>7. ValidationReport 校验报告</h2>
+        <div id="validation" class="report"></div>
+      </div>
+      <div class="panel">
+        <h2>8. SchedulePlan + InterfaceBinding</h2>
+        <div id="schedule" class="schedule"></div>
+      </div>
+    </section>
+
+    <section class="panel codegen-panel">
+      <div class="section-title">
+        <div>
+          <h2>9. ROS 2 代码生成</h2>
+          <p>根据 SchedulePlan 与 InterfaceBinding 生成可复制的 rclpy 执行骨架，后续可替换为真实 Action/Service/Topic 类型。</p>
+        </div>
+        <div class="codegen-actions">
+          <span id="codegenSummary" class="badge muted">等待生成</span>
+          <button class="ghost copy-btn" id="copyCodeBtn" type="button" disabled>复制代码</button>
+        </div>
+      </div>
+      <div id="codegenMeta" class="codegen-meta"></div>
+      <pre id="codegenOut"></pre>
+    </section>
+
+    <section class="panel recovery-panel">
+      <div class="section-title">
+        <div>
+          <h2>10. 异常事件与局部恢复</h2>
+          <p>模拟 UGV-01 在复查任务前电量低，系统冻结已完成/无关任务，只重绑定受影响子图。</p>
+        </div>
+        <button class="danger" id="eventBtn">模拟 low_battery</button>
+      </div>
+      <div id="recovery" class="recovery-grid"></div>
+    </section>
+
+    <section class="panel">
+      <h2>11. 原始 JSON 产物与 LLM traces</h2>
+      <pre id="jsonOut"></pre>
+    </section>
+  </main>
+
+  <script type="module" src="/src/app.js"></script>
+</body>
+</html>
