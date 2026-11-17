@@ -38,6 +38,7 @@
       <div class="quick-actions sample-actions" id="sampleActions">
         <span class="sample-loading">正在从后端加载任务样例...</span>
       </div>
+      <div id="sampleAssessment" class="sample-assessment"></div>
     </section>
 
     <section class="panel contract-panel">
@@ -110,10 +111,21 @@
       </div>
     </section>
 
+    <section class="panel kg-evaluation-panel">
+      <div class="section-title">
+        <div>
+          <h2>9. KG 候选评估与 RL 动作掩码</h2>
+          <p>只展示当前 READY 的可调度节点，以及知识图谱筛选后的合法机器人、候选压缩率和强化学习动作掩码。</p>
+        </div>
+        <span id="kgEvaluationSummary" class="badge muted">等待运行</span>
+      </div>
+      <div id="kgEvaluation" class="kg-evaluation"></div>
+    </section>
+
     <section class="panel codegen-panel">
       <div class="section-title">
         <div>
-          <h2>9. ROS 2 代码生成</h2>
+          <h2>10. ROS 2 代码生成</h2>
           <p>根据 SchedulePlan 与 InterfaceBinding 生成可复制的 rclpy 执行骨架，后续可替换为真实 Action/Service/Topic 类型。</p>
         </div>
         <div class="codegen-actions">
@@ -128,16 +140,23 @@
     <section class="panel recovery-panel">
       <div class="section-title">
         <div>
-          <h2>10. 异常事件与局部恢复</h2>
-          <p>模拟 UGV-01 在复查任务前电量低，系统冻结已完成/无关任务，只重绑定受影响子图。</p>
+          <h2>11. 异常事件与局部恢复</h2>
+          <p>从当前执行计划选择发生低电量的任务与机器人，比较规则恢复和知识图谱恢复结果。</p>
         </div>
-        <button class="danger" id="eventBtn">模拟 low_battery</button>
+        <div class="recovery-actions">
+          <label for="failureBinding">故障任务—机器人</label>
+          <select id="failureBinding" disabled>
+            <option value="">请先运行闭环流程</option>
+          </select>
+          <button class="danger" id="eventBtn" disabled>模拟 low_battery</button>
+        </div>
       </div>
+      <div id="recoveryShadow" class="recovery-shadow"></div>
       <div id="recovery" class="recovery-grid"></div>
     </section>
 
     <section class="panel">
-      <h2>11. 原始 JSON 产物与 LLM traces</h2>
+      <h2>12. 原始 JSON 产物与 LLM traces</h2>
       <pre id="jsonOut"></pre>
     </section>
   </main>

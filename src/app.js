@@ -3,7 +3,9 @@ const apiBase = '';
 const taskText = document.querySelector('#taskText');
 const runBtn = document.querySelector('#runBtn');
 const eventBtn = document.querySelector('#eventBtn');
+const failureBinding = document.querySelector('#failureBinding');
 const sampleActions = document.querySelector('#sampleActions');
+const sampleAssessment = document.querySelector('#sampleAssessment');
 const reloadContractsBtn = document.querySelector('#reloadContractsBtn');
 const saveContractsBtn = document.querySelector('#saveContractsBtn');
 const contractEditor = document.querySelector('#contractEditor');
@@ -14,11 +16,14 @@ const graphEl = document.querySelector('#graph');
 const detailEl = document.querySelector('#detail');
 const validationEl = document.querySelector('#validation');
 const scheduleEl = document.querySelector('#schedule');
+const kgEvaluationEl = document.querySelector('#kgEvaluation');
+const kgEvaluationSummary = document.querySelector('#kgEvaluationSummary');
 const codegenSummary = document.querySelector('#codegenSummary');
 const codegenMeta = document.querySelector('#codegenMeta');
 const codegenOut = document.querySelector('#codegenOut');
 const copyCodeBtn = document.querySelector('#copyCodeBtn');
 const recoveryEl = document.querySelector('#recovery');
+const recoveryShadowEl = document.querySelector('#recoveryShadow');
 const jsonOut = document.querySelector('#jsonOut');
 const backendStatus = document.querySelector('#backendStatus');
 const runLogEl = document.querySelector('#runLog');
@@ -50,7 +55,10 @@ async function loadSamples() {
   try {
     samples = await fetchJson('/api/samples');
     renderSamples();
-    if (samples.length && !taskText.value.trim()) taskText.value = samples[0].text;
+    if (samples.length && !taskText.value.trim()) {
+      taskText.value = samples[0].text;
+      renderSampleAssessment(samples[0]);
+    }
   } catch (error) {
     samples = [];
     renderSamples(error);
@@ -84,14 +92,45 @@ function renderSamples(error = null) {
     const button = document.createElement('button');
     button.className = 'ghost sample-btn';
     button.type = 'button';
-    button.textContent = `样例 ${index + 1}：${sample.title || sample.id || '未命名任务'}`;
+    button.classList.add(`support-${sample.support_level || 'unknown'}`);
+    button.textContent = `样例 ${index + 1} · ${supportLabel(sample.support_level)}：${sample.title || sample.id || '未命名任务'}`;
     button.title = sample.text || '';
     button.addEventListener('click', () => {
       taskText.value = sample.text || '';
+      renderSampleAssessment(sample);
       taskText.focus();
     });
     sampleActions.appendChild(button);
   });
+}
+
+function supportLabel(level) {
+  return {
+    candidate: '待验收',
+    supported: '已支持',
+    partial: '部分支持',
+    challenge: '挑战'
+  }[level] || '未评估';
+}
+
+function renderSampleAssessment(sample) {
+  if (!sampleAssessment) return;
+  if (!sample) {
+    sampleAssessment.innerHTML = '';
+    return;
+  }
+  const level = sample.support_level || 'unknown';
+  sampleAssessment.className = `sample-assessment ${level}`;
+  sampleAssessment.innerHTML = `
+    <div>
+      <span class="sample-level">${escapeHtml(supportLabel(level))}</span>
+      <strong>${escapeHtml(sample.title || sample.id || '任务样例')}</strong>
+    </div>
+    <p><b>预期机器人：</b>${escapeHtml((sample.expected_actors || []).join('、') || '未标注')}</p>
+    <p><b>预期能力：</b>${escapeHtml((sample.expected_capabilities || []).join('、') || '未标注')}</p>
+    <p><b>复杂语义：</b>${escapeHtml((sample.semantic_tags || []).join('、') || '无')}</p>
+    ${sample.current_limit ? `<p><b>当前限制：</b>${escapeHtml(sample.current_limit)}</p>` : '<p><b>当前限制：</b>核心语义已纳入当前基线</p>'}
+  `;
 }
 
 async function loadContracts() {
@@ -267,7 +306,10 @@ function renderInitialState() {
   detailEl.textContent = '运行后点击任务节点查看 evidence_span、参数和接口绑定。';
   validationEl.innerHTML = '<div class="report-warn">尚未运行校验。</div>';
   scheduleEl.innerHTML = '<div class="step">尚未生成 SchedulePlan / InterfaceBinding。</div>';
+  renderKgEvaluation(null);
   renderGeneratedCode(null);
+  renderFailureBindings([]);
+  renderRecoveryShadow(null);
   recoveryEl.innerHTML = '<div class="recovery-card"><h3>等待异常事件</h3><p>运行闭环后可模拟 low_battery。</p></div>';
   jsonOut.textContent = '// 运行后显示 Java 后端返回的 JSON 产物与 LLM traces';
 }
@@ -340,8 +382,11 @@ function renderAll(data) {
   renderGraph(data.task_graph || { nodes: [], edges: [] }, data.execution_plan || { bindings: [] });
   renderValidation(data.validation || null);
   renderSchedule(data.execution_plan || { schedule: [], unmapped: [] });
+  renderKgEvaluation(findKgShadow(data.run_logs || runLogs));
   renderGeneratedCode(data.generated_code || null);
+  renderFailureBindings(data.execution_plan?.bindings || []);
   renderRecovery(data.recovery || null);
+  renderRecoveryShadow(findRecoveryShadow(data.run_logs || runLogs));
   jsonOut.textContent = JSON.stringify({
     mode: data.mode,
     model: data.model,
@@ -353,6 +398,51 @@ function renderAll(data) {
     generated_code: data.generated_code,
     recovery: data.recovery
   }, null, 2);
+}
+
+function findKgShadow(logs) {
+  const entries = (logs || []).map(normalizeRunLog);
+  return [...entries].reverse().find(entry =>
+    entry.stage === 'KnowledgeGraphShadow' && entry.direction === 'output'
+  )?.payload || null;
+}
+
+function renderKgEvaluation(shadow) {
+  if (!kgEvaluationEl || !kgEvaluationSummary) return;
+  if (!shadow || shadow.status !== 'completed') {
+    kgEvaluationSummary.className = 'badge muted';
+    kgEvaluationSummary.textContent = shadow?.status || '等待运行';
+    kgEvaluationEl.innerHTML = `<div class="empty">${escapeHtml(shadow?.error || '运行任务后显示 KG 候选集与动作掩码。')}</div>`;
+    return;
+  }
+  const evaluation = shadow.evaluation || {};
+  kgEvaluationSummary.className = 'badge';
+  kgEvaluationSummary.textContent = `压缩率 ${formatPercent(evaluation.candidateCompressionRate)}`;
+  const cards = (shadow.candidateSets || []).map(set => `
+    <div class="kg-candidate-card">
+      <h3>${escapeHtml(set.taskUid)} <span class="task-state">${escapeHtml(set.taskState || 'READY')}</span></h3>
+      <p><b>合法机器人：</b>${escapeHtml((set.legalRobots || []).join('、') || '无')}</p>
+      <p><b>候选压缩：</b>${escapeHtml(set.candidateCount ?? 0)} → ${escapeHtml(set.legalCandidateCount ?? 0)}（${formatPercent(set.candidateCompressionRate)}）</p>
+      <p><b>动作空间：</b><code>${escapeHtml(JSON.stringify(set.actionSpace || []))}</code></p>
+      <p><b>动作掩码：</b><code>${escapeHtml(JSON.stringify(set.actionMask || []))}</code></p>
+      <p><b>排除原因：</b>${escapeHtml((set.rejectedRobots || []).map(item => `${item.robotId}:${(item.reasons || []).join('|')}`).join('；') || '无')}</p>
+    </div>
+  `).join('');
+  kgEvaluationEl.innerHTML = `
+    <div class="kg-metrics">
+      <div><strong>${escapeHtml(evaluation.evaluatedNodeCount ?? 0)}</strong><span>评估节点</span></div>
+      <div><strong>${escapeHtml(evaluation.legalCandidateCount ?? 0)}</strong><span>合法候选</span></div>
+      <div><strong>${escapeHtml(evaluation.nodesWithoutLegalCandidate ?? 0)}</strong><span>无合法候选节点</span></div>
+      <div><strong>${escapeHtml(evaluation.kgRefinementCount ?? 0)}</strong><span>KG 有效剪枝</span></div>
+      <div><strong>${escapeHtml(evaluation.unexpectedDifferenceCount ?? 0)}</strong><span>异常差异</span></div>
+    </div>
+    <div class="kg-candidate-list">${cards || '<div class="empty">没有候选集。</div>'}</div>
+  `;
+}
+
+function formatPercent(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? `${(number * 100).toFixed(2)}%` : '0.00%';
 }
 
 function renderAgents(agents) {
@@ -600,12 +690,13 @@ function renderGeneratedCode(codegen) {
     setCopyButton(false);
     return;
   }
-  if (codegenSummary) codegenSummary.textContent = `${codegen.language || 'code'} · ${codegen.entrypoint || 'entrypoint'}`;
+  if (codegenSummary) codegenSummary.textContent = `${codegen.generation_mode || codegen.language || 'code'} · ${codegen.entrypoint || 'entrypoint'}`;
   if (codegenMeta) {
     const assumptions = (codegen.assumptions || []).map(item => `<li>${escapeHtml(item)}</li>`).join('');
     const safety = (codegen.safety_notes || []).map(item => `<li>${escapeHtml(item)}</li>`).join('');
     codegenMeta.innerHTML = `
       <div class="codegen-card"><strong>包名</strong><span>${escapeHtml(codegen.package_name || '')}</span></div>
+      <div class="codegen-card"><strong>生成模式</strong><span>${escapeHtml(codegen.generation_mode || 'legacy')}</span></div>
       <div class="codegen-card"><strong>入口</strong><span>${escapeHtml(codegen.entrypoint || '')}</span></div>
       <div class="codegen-card"><strong>文件</strong><span>${escapeHtml((codegen.files || []).join('、') || '无')}</span></div>
       <div class="codegen-card wide"><strong>生成假设</strong><ul>${assumptions || '<li>无</li>'}</ul></div>
@@ -661,16 +752,91 @@ function renderRecovery(recovery) {
 }
 
 function buildLowBatteryEvent() {
-  const ugvBinding = result?.execution_plan?.bindings?.find(b => b.robot_id === 'UGV-01') || result?.execution_plan?.bindings?.find(b => b.robot_type === 'UGV');
-  const completed = result?.task_graph?.nodes?.filter(n => ['UAV', 'DOG'].includes(n.actor_type)).map(n => n.id) || [];
+  const bindings = result?.execution_plan?.bindings || [];
+  const selected = bindings.find(binding => bindingKey(binding) === failureBinding?.value) || bindings[0];
+  const failedOrder = (result?.execution_plan?.schedule || [])
+    .find(step => step.node_id === selected?.node_id)?.order ?? 1;
+  const completed = (result?.execution_plan?.schedule || [])
+    .filter(step => step.order < failedOrder && step.binding)
+    .map(step => step.node_id);
   return {
     event_type: 'low_battery',
-    robot_id: ugvBinding?.robot_id || 'UGV-01',
-    task_id: ugvBinding?.node_id || null,
-    interface_name: ugvBinding?.ros_interface?.name || '/ugv_01/recheck_area',
+    robot_id: selected?.robot_id || null,
+    task_id: selected?.node_id || null,
+    interface_name: selected?.ros_interface?.name || null,
     completed_tasks: completed,
-    message: 'UGV battery below 20% before recheck'
+    message: `${selected?.robot_id || 'robot'} battery below threshold during ${selected?.node_id || 'task'}`
   };
+}
+
+function renderFailureBindings(bindings) {
+  if (!failureBinding || !eventBtn) return;
+  const previous = failureBinding.value;
+  if (!bindings.length) {
+    failureBinding.innerHTML = '<option value="">当前没有可模拟的任务绑定</option>';
+    failureBinding.disabled = true;
+    eventBtn.disabled = true;
+    return;
+  }
+  failureBinding.innerHTML = bindings.map(binding => `
+    <option value="${escapeHtml(bindingKey(binding))}">
+      ${escapeHtml(binding.node_id)} · ${escapeHtml(binding.robot_id)} · ${escapeHtml(binding.task_type)}
+    </option>
+  `).join('');
+  if (bindings.some(binding => bindingKey(binding) === previous)) {
+    failureBinding.value = previous;
+  }
+  failureBinding.disabled = false;
+  eventBtn.disabled = false;
+}
+
+function bindingKey(binding) {
+  return `${binding?.node_id || ''}::${binding?.robot_id || ''}`;
+}
+
+function findRecoveryShadow(logs) {
+  const entries = (logs || []).map(normalizeRunLog);
+  return [...entries].reverse().find(entry =>
+    entry.stage === 'KnowledgeGraphRecoveryShadow' && entry.direction === 'output'
+  )?.payload || null;
+}
+
+function renderRecoveryShadow(shadow) {
+  if (!recoveryShadowEl) return;
+  if (!shadow) {
+    recoveryShadowEl.innerHTML = '<div class="shadow-empty">运行恢复事件后，这里显示规则恢复与知识图谱恢复的对比。</div>';
+    return;
+  }
+  const status = shadow.status || 'unknown';
+  const matched = status === 'completed' && shadow.match === true;
+  const tone = matched ? 'ok' : status === 'failed_open' ? 'warn' : 'bad';
+  const differences = shadow.differences || [];
+  recoveryShadowEl.innerHTML = `
+    <div class="shadow-summary ${tone}">
+      <div>
+        <span class="badge ${matched ? '' : 'muted'}">${escapeHtml(status)}</span>
+        <strong>${matched ? '规则恢复与 KG 恢复一致' : status === 'failed_open' ? 'KG 查询失败，原恢复流程未受影响' : '两套恢复结果存在差异'}</strong>
+      </div>
+      <p>差异项：${escapeHtml(differences.join('、') || '无')}${shadow.error ? `<br>${escapeHtml(shadow.error)}` : ''}</p>
+    </div>
+    ${renderRecoveryProjection('规则恢复', shadow.ruleRecovery)}
+    ${renderRecoveryProjection('知识图谱恢复', shadow.kgRecovery)}
+  `;
+}
+
+function renderRecoveryProjection(title, projection) {
+  if (!projection) return '';
+  return `
+    <div class="shadow-projection">
+      <h3>${escapeHtml(title)}</h3>
+      <div><b>受影响：</b>${escapeHtml((projection.affectedTasks || []).join('、') || '无')}</div>
+      <div><b>冻结：</b>${escapeHtml((projection.frozenTasks || []).join('、') || '无')}</div>
+      <div><b>改绑：</b>${escapeHtml((projection.changedTasks || []).join('、') || '无')}</div>
+      <div><b>保持：</b>${escapeHtml((projection.preservedTasks || []).join('、') || '无')}</div>
+      <div><b>替代机器人：</b>${escapeHtml(projection.replacementRobot || '无')}</div>
+      <div><b>扰动代价：</b>${escapeHtml(projection.disturbanceCost ?? '无')}</div>
+    </div>
+  `;
 }
 
 function showError(message) {
@@ -684,8 +850,8 @@ function escapeHtml(text) {
 
 runBtn.addEventListener('click', () => runPipeline());
 eventBtn.addEventListener('click', async () => {
-  if (!result) await runPipeline();
-  else await runPipeline(buildLowBatteryEvent());
+  if (!result) return;
+  await runPipeline(buildLowBatteryEvent());
 });
 reloadContractsBtn?.addEventListener('click', () => loadContracts());
 saveContractsBtn?.addEventListener('click', () => saveContracts());
