@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>知识约束规划与执行恢复</title>
+  <script type="module" crossorigin src="/assets/planning-D3VmvRLB.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-P2Xu9kJm.js">
+  <link rel="stylesheet" crossorigin href="/assets/planning-CYOraWH7.css">
+  <link rel="stylesheet" crossorigin href="/assets/styles-CbTmfaPj.css">
+</head>
+<body>
+  <header class="hero">
+    <div><p class="eyebrow">异构多机器人协作</p><h1>知识约束规划与执行恢复</h1>
+      <p class="subtitle">生成资源计划，执行巡检与复查，检查扰动后的观察结果是否仍然可用。</p></div>
+    <a class="mission-back" href="/">返回任务工作台</a>
+  </header>
+  <main>
+    <section class="panel">
+      <div class="section-title"><div><h2>巡检与复查</h2><p>先执行巡检并保存观察，在复查派发前选择扰动场景。各场景独立使用这份初始快照。</p></div>
+        <button id="initialMission">执行巡检并保存观察</button></div>
+      <div class="mission-controls">
+        <label for="recoveryKind">恢复场景</label>
+        <select id="recoveryKind">
+          <option value="reuse">观察有效，两台无人机离线</option>
+          <option value="region">区域变化，原无人机离线</option>
+          <option value="infeasible">区域变化，两台无人机离线</option>
+          <option value="negative">新巡检没有发现异常</option>
+        </select>
+        <button id="recoverMission" disabled>运行所选场景</button>
+        <button id="downloadMission" class="ghost" disabled>下载本次记录</button>
+      </div>
+      <p id="missionStatus" role="status" aria-live="polite">等待执行巡检。观察值由演示场景明确设定。</p>
+      <p class="mission-note">本页使用本地规划与虚拟执行，无需调用大模型。模型时长、脚本电量和场景异常用于软件验证，不代表真实机器人测量。</p>
+    </section>
+    <section id="missionMetrics" class="mission-metrics" aria-label="任务结果"></section>
+    <section class="panel"><h2>结果复用与重新获取</h2><div id="missionEvidence" class="empty">运行后显示观察结果的处理决定。</div></section>
+    <section class="panel"><h2>实际执行记录</h2><div class="mission-table-wrap"><table class="mission-table"><thead><tr><th>任务</th><th>机器人</th><th>状态</th><th>开始 / ms</th><th>结束 / ms</th><th>读取的观察版本</th></tr></thead><tbody id="missionRows"></tbody></table></div></section>
+    <section class="panel"><details><summary>查看完整运行记录</summary><pre id="missionJson">尚无记录。</pre></details></section>
+  </main>
+</body>
+</html>

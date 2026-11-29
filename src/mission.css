@@ -1,0 +1,16 @@
+.mission-back { color: white; white-space: nowrap; }
+main, main > *, .panel, .hero > div { min-width: 0; }
+.mission-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.mission-controls select { max-width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: white; color: var(--ink); }
+.mission-note { color: var(--muted); font-size: 13px; line-height: 1.7; }
+.mission-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.mission-metric { background: white; border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+.mission-metric span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+.mission-metric strong { color: var(--blue); font-size: 22px; }
+.mission-table-wrap { overflow-x: auto; }
+.mission-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+.mission-table th, .mission-table td { padding: 13px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.mission-evidence-row { padding: 14px 0; border-bottom: 1px solid var(--line); line-height: 1.8; }
+#missionEvidence:not(.empty) { display: block; }
+#missionStatus { overflow-wrap: anywhere; line-height: 1.6; }
+@media (max-width: 750px) { .mission-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

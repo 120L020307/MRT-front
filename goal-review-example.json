@@ -1,0 +1,226 @@
+{
+  "schema": "goal-review-record-v1",
+  "source_sha256": "f94adc85014cdd7b44c4a49371581d52c6c7212639a70756fe45fca03fe53abd",
+  "evidence_file_sha256": "8b97f236671eae7ad13f46e3715f7c032e1448d64224b1a7fc78e9ad5ad8be8d",
+  "request": {
+    "schema": "explicit-workflow-alternatives-v1",
+    "status": "READY",
+    "acceptance_spec": {
+      "sop_id": "R3-SOP-1",
+      "version": "0.1",
+      "authority": "researcher_declared_simulated_business_specification",
+      "equivalence_scope": "Only explicitly permitted ground/air options meet the declared temperature-record acceptance criterion, not physical sensing equivalence",
+      "status": "researcher_declared_example_not_real_user_authorization"
+    },
+    "mandatory": {
+      "tasks": [
+        {
+          "id": "DELIVERY",
+          "kind": "light_delivery",
+          "source": "DEPOT",
+          "destination": "D",
+          "work": 9,
+          "payload": 1.5
+        }
+      ],
+      "precedence": []
+    },
+    "goals": [
+      {
+        "id": "A_temperature_record",
+        "zone": "A",
+        "required_output": "temperature_record:A",
+        "options": [
+          {
+            "id": "A_temperature_record-ground",
+            "provides": "temperature_record:A",
+            "tasks": [
+              {
+                "id": "A_temperature_record-ground-inspect",
+                "kind": "ground_inspect",
+                "source": "A",
+                "destination": "A",
+                "work": 2,
+                "payload": 0
+              },
+              {
+                "id": "A_temperature_record-ground-thermal",
+                "kind": "thermal_ground",
+                "source": "A",
+                "destination": "A",
+                "work": 10,
+                "payload": 0
+              }
+            ],
+            "precedence": [
+              [
+                "A_temperature_record-ground-inspect",
+                "A_temperature_record-ground-thermal"
+              ]
+            ],
+            "authorization_quote": "把A区和B区的温度复核记录都做好，每区可独立选空中或地面热成像"
+          },
+          {
+            "id": "A_temperature_record-air",
+            "provides": "temperature_record:A",
+            "tasks": [
+              {
+                "id": "A_temperature_record-air-thermal",
+                "kind": "thermal_air",
+                "source": "A",
+                "destination": "A",
+                "work": 8,
+                "payload": 0
+              }
+            ],
+            "precedence": [],
+            "authorization_quote": "把A区和B区的温度复核记录都做好，每区可独立选空中或地面热成像"
+          }
+        ]
+      },
+      {
+        "id": "B_temperature_record",
+        "zone": "B",
+        "required_output": "temperature_record:B",
+        "options": [
+          {
+            "id": "B_temperature_record-ground",
+            "provides": "temperature_record:B",
+            "tasks": [
+              {
+                "id": "B_temperature_record-ground-inspect",
+                "kind": "ground_inspect",
+                "source": "B",
+                "destination": "B",
+                "work": 3,
+                "payload": 0
+              },
+              {
+                "id": "B_temperature_record-ground-thermal",
+                "kind": "thermal_ground",
+                "source": "B",
+                "destination": "B",
+                "work": 12,
+                "payload": 0
+              }
+            ],
+            "precedence": [
+              [
+                "B_temperature_record-ground-inspect",
+                "B_temperature_record-ground-thermal"
+              ]
+            ],
+            "authorization_quote": "把A区和B区的温度复核记录都做好，每区可独立选空中或地面热成像"
+          },
+          {
+            "id": "B_temperature_record-air",
+            "provides": "temperature_record:B",
+            "tasks": [
+              {
+                "id": "B_temperature_record-air-thermal",
+                "kind": "thermal_air",
+                "source": "B",
+                "destination": "B",
+                "work": 9,
+                "payload": 0
+              }
+            ],
+            "precedence": [],
+            "authorization_quote": "把A区和B区的温度复核记录都做好，每区可独立选空中或地面热成像"
+          }
+        ]
+      }
+    ],
+    "dependencies": [
+      [
+        "A_temperature_record",
+        "DELIVERY"
+      ],
+      [
+        "B_temperature_record",
+        "DELIVERY"
+      ]
+    ],
+    "unknowns": [],
+    "sources": [],
+    "id": "R4-language-C04-COMPILED",
+    "source_text": "按已采用的R3-SOP-1，把A区和B区的温度复核记录都做好，每区可独立选空中或地面热成像。两份记录齐了之后，再从补给点向D区配送急救包，质量是1.5kg。",
+    "start_zones": {
+      "UAV-01": "DEPOT",
+      "UAV-02": "DEPOT",
+      "UAV-03": "DEPOT",
+      "UAV-04": "DEPOT",
+      "UAV-05": "DEPOT",
+      "UGV-01": "DEPOT",
+      "UGV-02": "DEPOT",
+      "UGV-03": "DEPOT",
+      "UGV-04": "DEPOT",
+      "UGV-05": "DEPOT",
+      "DOG-01": "DEPOT",
+      "DOG-02": "DEPOT",
+      "DOG-03": "DEPOT",
+      "DOG-04": "DEPOT",
+      "DOG-05": "DEPOT"
+    },
+    "start_provenance": "declared integration initial state: original 15 robots at DEPOT",
+    "travel_scale": 1.0
+  },
+  "result": {
+    "selected_choice": {
+      "A_temperature_record": "A_temperature_record-air",
+      "B_temperature_record": "B_temperature_record-air"
+    },
+    "makespan_tick": 23079,
+    "timeline": [
+      {
+        "task_index": 0,
+        "task_id": "DELIVERY",
+        "robot_index": 14,
+        "robot_id": "DOG-05",
+        "previous_task_index": null,
+        "travel_start_tick": 0,
+        "arrival_tick": 0,
+        "start_tick": 2507,
+        "end_tick": 23079,
+        "empty_travel_tick": 0,
+        "processing_tick": 20572,
+        "service_tick": 1000,
+        "loaded_travel_tick": 19572,
+        "waiting_tick": 2507
+      },
+      {
+        "task_index": 1,
+        "task_id": "A_temperature_record-air-thermal",
+        "robot_index": 1,
+        "robot_id": "UAV-02",
+        "previous_task_index": null,
+        "travel_start_tick": 0,
+        "arrival_tick": 1886,
+        "start_tick": 1886,
+        "end_tick": 2479,
+        "empty_travel_tick": 1886,
+        "processing_tick": 593,
+        "service_tick": 593,
+        "loaded_travel_tick": 0,
+        "waiting_tick": 0
+      },
+      {
+        "task_index": 2,
+        "task_id": "B_temperature_record-air-thermal",
+        "robot_index": 0,
+        "robot_id": "UAV-01",
+        "previous_task_index": null,
+        "travel_start_tick": 0,
+        "arrival_tick": 1886,
+        "start_tick": 1886,
+        "end_tick": 2507,
+        "empty_travel_tick": 1886,
+        "processing_tick": 621,
+        "service_tick": 621,
+        "loaded_travel_tick": 0,
+        "waiting_tick": 0
+      }
+    ]
+  },
+  "provenance": "R4 actual deepseek-flash confirmation response, then joint scheduling; saved result, no new call from page"
+}

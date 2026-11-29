@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>任务图编辑器 · 多机器人工作台</title><link rel="stylesheet" href="/src/task-editor.css"></head>
+<body>
+<header class="topbar"><a class="brand" href="/">MR <span>多机器人工作台</span></a><span class="top-label">任务设计</span><span id="connection" class="connection">连接任务库…</span></header>
+<main>
+  <div class="page-heading"><div><p class="eyebrow">TASK STUDIO</p><h1>把任务安排清楚</h1><p>添加作业、连接先后顺序，再查看机器人分配与预计时刻。</p></div><div class="file-actions"><button id="restore">恢复草稿</button><button id="import">载入 JSON</button><button id="save">保存 JSON</button><input id="file" type="file" accept=".json,application/json" hidden></div></div>
+  <section class="resource-panel" aria-labelledby="resource-title">
+    <div class="resource-heading"><h2 id="resource-title">规划可用资源</h2><span id="resource-count" class="muted">正在读取配置…</span></div>
+    <div class="location-row"><b>可选地点</b><div id="locations" class="location-chips">正在加载…</div></div>
+    <p class="resource-note">机器人信息来自当前规划配置，不代表实时在线状态。展开类型可查看能力、载荷上限和初始地点。</p>
+    <div id="robots" class="robot-groups"></div>
+  </section>
+  <section class="examples-panel" aria-labelledby="examples-title">
+    <div class="resource-heading"><h2 id="examples-title">从示例开始</h2><span class="muted">直接载入可编辑任务图；替换当前图后可撤销。</span></div>
+    <div id="examples" class="example-grid"><p>任务库连接后可加载示例。</p></div>
+  </section>
+  <section class="language-panel"><label for="description">用一句话描述任务</label><div class="language-row"><textarea id="description" rows="2" placeholder="例如：先在 A 区地面巡检，工作量 35、载荷 0 kg；完成后在 A 区地面测温，工作量 22、载荷 0 kg。"></textarea><button id="generate" class="primary">生成任务草稿</button></div><p id="generation-note">请说明地点、作业顺序、工作量（模型单位）和载荷（kg）。生成后可在下方调整，再校验并规划。</p></section>
+  <div id="notice" class="notice" role="status" aria-live="polite">正在加载任务库。可以载入已保存的任务图。</div>
+  <section class="editor-shell">
+    <aside class="library"><div class="aside-title"><h2>任务库</h2><span>拖入或点击添加</span></div><div id="catalog"></div><div class="library-help"><b>从这里开始</b><p>1. 添加需要的作业</p><p>2. 连接前后作业</p><p>3. 调整参数并校验</p></div><div id="map-key" class="map-key"></div></aside>
+    <div class="canvas-column"><div class="canvas-toolbar"><div><button id="undo" title="Ctrl+Z">撤销</button><button id="redo" title="Ctrl+Shift+Z">重做</button><button id="layout">自动排列</button></div><div><button id="zoom-out" aria-label="缩小画布">−</button><span id="zoom-label">100%</span><button id="zoom-in" aria-label="放大画布">＋</button><button id="fit">适合画布</button></div></div>
+      <div id="canvas-wrap" class="canvas-wrap"><svg id="canvas" viewBox="0 0 1100 650" aria-label="任务先后关系图"><defs><pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#dbe3e6"/></pattern><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8798a3"/></marker></defs><rect width="100%" height="100%" fill="url(#dots)"/><g id="viewport"><g id="edges"></g><g id="nodes"></g></g></svg><div id="empty" class="empty-canvas"><div class="empty-icon">＋</div><h3>从一个任务开始</h3><p>点击左侧任务卡，或把它拖到这里</p></div></div>
+      <div class="canvas-footer"><span id="graph-count">0 个作业 · 0 条关系</span><span id="draft-status">草稿尚未保存</span></div></div>
+    <aside class="inspector"><div class="aside-title"><h2>作业参数</h2><span id="selection-label">未选择</span></div><div id="inspector"></div><div class="connect-box"><h3>连接先后顺序</h3><p>也可先点节点右侧圆点，再点后续节点左侧圆点。</p><label>前置作业<select id="edge-source"></select></label><label>后续作业<select id="edge-target"></select></label><button id="connect">添加关系</button></div></aside>
+  </section>
+  <section class="results"><div class="results-head"><div><p class="eyebrow">REVIEW & PLAN</p><h2>检查任务与分配</h2><p>计划表示模型内的预计安排，尚未执行机器人任务。</p></div><div><button id="validate">校验任务图</button><button id="plan" class="primary" disabled>生成分配计划</button></div></div><div class="result-grid"><div><h3>任务检查 <span id="validation-badge" class="badge">待校验</span></h3><div id="validation">添加任务后，检查参数与先后关系。</div></div><div><h3>机器人分配 <span id="plan-badge" class="badge">暂无计划</span></h3><div id="plan-result">校验通过后可生成计划。</div></div></div></section>
+  <section class="results" aria-labelledby="gz-title">
+    <div class="resource-heading"><h2 id="gz-title">Ubuntu · Gazebo 仿真</h2><span id="gz-state" class="badge">尚未发送</span></div>
+    <p id="gz-message" role="status">生成分配计划后，可发送到已启动的工业场景。</p>
+    <div class="sim-actions"><button id="gz-send" class="primary" disabled>发送当前计划到 Gazebo</button><button id="gz-refresh" disabled>刷新 Gazebo 状态</button><button id="gz-download" disabled>下载 Gazebo 回执</button></div>
+    <div id="gz-tasks"></div>
+  </section>
+  <section class="results execution-panel" aria-labelledby="execution-title">
+    <div class="resource-heading"><h2 id="execution-title">模拟执行与恢复 <span id="sim-status" class="badge">尚未模拟</span></h2><button id="sim-history">查看上次记录</button></div>
+    <p>按计划中的机器人顺序、行进耗时和任务依赖推进。使用模拟适配器，不向实体机器人发送命令。</p>
+    <p id="sim-binding" class="field-note" role="status"></p>
+    <div class="sim-actions"><button id="sim-start" class="primary">开始模拟</button><button id="sim-step">推进下一事件</button><button id="sim-auto">自动推进</button><button id="sim-stop-auto">停止自动推进</button><button id="sim-cancel">终止本次模拟</button><button id="sim-export">导出执行记录</button></div>
+    <div class="sim-fault"><label>故障作业<select id="sim-fault-node"><option value="">选择正在执行的作业</option></select></label><button id="sim-fail">注入短暂故障</button><label>恢复耗时（模型单位）<input id="sim-repair" type="number" min="0.01" max="1000" step="0.01" value="1"></label><button id="sim-recover">恢复并重试</button></div>
+    <p class="field-note">故障时整体暂停；恢复耗时计入模拟时间。原机器人重新执行失败作业，其他作业保留进度。此版本不模拟永久失效、换机或实际物理恢复。</p>
+    <p id="sim-progress" role="status" aria-live="polite"></p><div id="sim-table"></div>
+    <details class="sim-events" open><summary>执行事件（最近 80 条，导出包含完整记录）</summary><ol id="sim-log"><li>开始模拟后显示事件记录。</li></ol></details>
+  </section>
+</main><script type="module" src="/src/task-editor.js"></script>
+</body></html>

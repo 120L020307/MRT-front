@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>多机器人规划与分级恢复</title>
+  <link rel="stylesheet" href="chapter5.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="hero">
+      <p class="eyebrow">异构多机器人任务规划与执行恢复</p>
+      <h1>任务图、初始调度与分级恢复工作台</h1>
+      <p>从任务要求查看协作关系与初始安排，在故障快照上计算恢复计划，逐项查看承诺和时间变化。</p>
+      <nav><a href="/">返回任务工作台</a><a href="http://127.0.0.1:8782/" target="_blank" rel="noopener">完整流程与恢复研究入口</a><a href="/planning.html">打开旧执行恢复页面</a></nav>
+    </header>
+    <section class="panel" id="goalReviewPanel">
+      <h2>业务目标与实施方案核对</h2>
+      <p>查看目标需要哪些步骤、允许哪些实施方式，再核对已经计算的机器人安排。此处读取保存的研究记录，不会触发新模型调用或机器人执行。</p>
+      <div class="controls"><button id="goalLoadExample" class="secondary">载入两区复核与配送记录</button><label>导入方案记录<input id="goalImport" type="file" accept="application/json,.json"></label></div>
+      <p id="goalStatus" role="status" aria-live="polite">尚未载入业务方案。</p>
+      <div id="goalContent" hidden>
+        <p id="goalSource"></p><p id="goalScope" class="muted"></p>
+        <div id="goalRequirements"></div><div id="goalAlternatives" class="grid"></div>
+        <p><label><input id="goalAccept" type="checkbox"> 我已核对共同目标、必做工作和允许采用的实施方式。</label></p>
+        <div class="controls"><button id="goalConfirm" disabled>确认并查看保存的安排</button><button id="goalDownload" class="secondary" disabled>下载核对记录</button></div>
+        <div id="goalSavedPlan" hidden></div>
+      </div>
+    </section>
+    <section class="panel" id="languagePanel">
+      <h2>从新任务开始</h2>
+      <p>输入任务要求，先整理并核对，再生成任务图与新的初始计划。支持巡检、热成像、搜索和配送，区域为 A、B、C、D、DEPOT。</p>
+      <p id="languageHealth" class="muted">正在检查新任务生成环境……</p>
+      <div class="controls"><label>任务流程<select id="workflowMode"><option value="static">全部必做任务</option><option value="conditional">带条件分支</option></select></label></div>
+      <label for="taskInput">你的任务要求</label>
+      <textarea id="taskInput" rows="5" placeholder="请写清任务地点、工作量、配送载荷和先后关系；缺少的信息会提示补充。"></textarea>
+      <div class="controls"><button id="fillExample" class="secondary">填入可编辑示例</button><button id="prepareBtn">1 整理任务要求</button></div>
+      <div id="draftPanel" hidden>
+        <p><b>请核对下面的整理稿：</b>对照上面的原文，确认任务、数值和先后关系都符合你的意思；可以直接修改。系统不会替你猜缺少的参数。</p>
+        <textarea id="confirmedText" rows="8" aria-label="核对后的任务要求"></textarea>
+        <button id="createBtn">2 确认要求，生成任务图与初始计划</button>
+      </div>
+      <div id="languageFeedback" role="status" aria-live="polite"></div>
+      <details><summary>支持范围与填写方式</summary><p>每项任务需要工作量；配送还需要载荷、起点和终点。巡检、热成像和搜索需明确不携带货物。支持最多24项单机器人、不可抢占任务。条件模式会保留完整图，待声明场景结果确定后，只安排激活任务。未知条件不按假处理；切换场景是独立重算，并非在线执行历史。暂不支持电池约束、硬截止时间或指定执行者。整理稿确认后作为本次依据，不能据此宣称无限制语言理解。</p></details>
+    </section>
+    <section class="panel" id="conditionalPanel" hidden>
+      <h2>条件任务图与场景激活</h2>
+      <p>下面保留全部任务和条件。选择“真/假”是声明模拟场景，不是机器人实测；未知时保留等待。条件不成立会跳过该任务及依赖后继。</p>
+      <div id="workflowGraph"></div><div id="conditionInputs" class="controls"></div>
+      <div class="controls"><button id="activateBtn">3 判断场景，调度激活任务</button><button id="downloadWorkflow" class="secondary">下载完整条件图与当前场景</button></div>
+      <p id="activationStatus" role="status"></p><div id="activationTable"></div>
+    </section>
+    <section class="panel controls" id="savedControls">
+      <span class="muted">也可加载已保存的演示案例：</span>
+      <label>案例<select id="caseSelect"></select></label>
+      <button id="previewBtn">载入案例</button>
+    </section>
+    <section class="panel" id="eventPanel" hidden>
+      <h2>为本次新计划设置故障</h2>
+      <p id="eventNote" class="muted"></p>
+      <div class="controls"><label>故障发生刻度<input id="eventTick" type="number" min="0" step="1"></label><label>故障机器人<select id="failedRobot"></select></label><label>全部工作完成上限<input id="completionCap" type="number" min="0" step="1"></label><button id="eventBtn">更新故障快照</button></div>
+      <p>这是模型事件模拟，不是机器人实际运动。故障发生在正在旅行、等待或服务的机器人上时，系统会明确返回不支持。</p>
+    </section>
+    <section class="panel controls">
+      <label>恢复策略<select id="policy"><option value="GRADE_IMPACT">分级与下游保护</option><option value="GRADE_ONLY">分级承诺保护</option><option value="OLD">最少撤销</option></select></label>
+      <label>时间容忍度<select id="tolerance"><option value="10">10%</option><option value="0">0%</option><option value="5">5%</option><option value="20">20%</option></select></label>
+      <label>确认延迟 / 刻度<input id="delay" type="number" min="0" max="2000" step="1" value="0"></label>
+      <label id="scenarioLabel">示例故障情形<select id="scenario"><option value="normal">保存的故障快照</option><option value="impossible">期限无法满足</option><option value="unsupported">执行中机器人失效</option></select></label>
+      <button id="recoverBtn" disabled>计算分级恢复</button>
+      <button id="downloadBtn" class="secondary" disabled>下载本次记录</button>
+      <button id="exportSimulationBtn" class="secondary" disabled>导出 Gazebo 执行计划</button>
+    </section>
+    <p id="status" class="status">正在读取案例目录……</p>
+    <section class="grid">
+      <article class="panel"><h2>一 任务图与来源</h2><div id="source"></div><details id="languageDetails"><summary>查看原始任务要求与核对结果</summary><pre id="description"></pre><div id="evidence"></div></details><div id="graph" class="graph"></div><div id="edges"></div></article>
+      <article class="panel"><h2>二 执行快照</h2><div id="snapshot"></div><div id="robots"></div></article>
+    </section>
+    <section class="panel"><h2>三 初始计划</h2><div id="initialSummary"></div><div id="timeline"></div><details><summary>查看全部初始任务</summary><div class="table-wrap"><table><thead><tr><th>任务</th><th>原机器人</th><th>状态</th><th>开始</th><th>结束</th></tr></thead><tbody id="initialRows"></tbody></table></div></details></section>
+    <section class="panel" id="recoverySection"><h2>四 分级恢复结果</h2><p id="resultScope">载入案例后可计算恢复。100刻度对应1模型时间单位。</p><div id="recoverySummary" class="metrics"></div><div id="recoveryTimeline"></div><div id="policyComparison"></div><div class="table-wrap"><table><thead><tr><th>任务</th><th>原机器人</th><th>恢复机器人</th><th>状态与层级</th><th>时间保持</th><th>开始变化 / 刻度</th><th>后继延迟 / 刻度</th></tr></thead><tbody id="recoveryRows"></tbody></table></div><div class="controls"><button id="sendRecoveryBtn" class="secondary" disabled>发送恢复计划到 Gazebo</button><button id="exportRecoveryBtn" class="secondary" disabled>导出恢复计划</button></div><p id="recoveryGazeboStatus" class="muted">首版恢复从无执行中任务的故障快照独立回放：已完成任务保持，未派发任务可改派，运行中断明确拒绝。</p></section>
+    <section class="panel" id="gazeboPanel">
+      <h2>五 Gazebo 计划执行与回执</h2>
+      <p id="gazeboModeHint" role="status">本节按钮发送初始计划；故障恢复请使用第四节的恢复发送按钮。</p>
+      <p>将本次新任务的初始计划交给 Ubuntu 工业园区回放。机器人分配、任务地点、前序和计划时间来自上方初始计划。条件流程只发送已激活任务。</p>
+      <div class="controls"><button id="sendGazeboBtn" disabled>发送当前计划到 Gazebo</button><button id="cancelGazeboBtn" class="secondary" disabled>撤回等待计划</button><button id="refreshGazeboBtn" class="secondary">刷新执行状态</button><button id="downloadGazeboBtn" class="secondary" disabled>下载仿真回执</button></div>
+      <p id="gazeboStatus" role="status">正在检查 Gazebo 连接服务……</p>
+      <p id="gazeboRun" class="muted"></p><div id="gazeboTasks"></div>
+      <div id="gazeboScenario"></div><div id="gazeboHistory"></div>
+      <details><summary>Ubuntu 启动方式与验证范围</summary><p>发送成功后，在已同步代码的 Ubuntu 终端运行：</p><pre>cd ~/mrt_chapter5_scene_v1
+bash scripts/start_workbench_execution.sh</pre><p>开始前等待15秒，便于切换视角；窗口完成后保留。状态由 Ubuntu 回传的 Gazebo 位姿服务回执更新。这里采用连续位姿回放，不代表自主导航、避障或真实感知；巡检结果、货物交付是任务阶段的模拟。上方“执行快照”仍是第四章模型快照，与这里的实际回执分开展示。恢复模式从已声明的故障快照开始独立回放，保持已完成任务，只重放未派发任务；首版要求快照中没有在途、等待或作业中的任务。</p></details>
+    </section>
+    <section class="panel"><h2>六 规划与恢复计算记录</h2><p>下列内容记录模型规划与恢复计算；Gazebo 回执单独显示在上方。</p><pre id="json"></pre></section>
+  </main>
+  <script type="module" src="/chapter5.js"></script>
+  <script type="module" src="/chapter5-simulation.js"></script>
+  <script type="module" src="/src/goal-review.js"></script>
+</body>
+</html>

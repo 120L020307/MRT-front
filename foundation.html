@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>机器人任务图工作台</title><link rel="stylesheet" href="/src/foundation.css"></head>
+<body><main>
+<header><div><p class="eyebrow">统一定义 · 知识约束 · 可追溯执行</p><h1>机器人任务图工作台</h1><p>15 台异构机器人，60 条开发参考任务。查看抽取、约束、分配和代表性演示计划。</p></div><a href="/index.html">历史工作台</a></header>
+<section><div class="bar"><h2>基础定义与知识图谱</h2><button id="syncGraph">更新知识图谱</button></div><p id="health" role="status">正在检查服务…</p><div id="fleet" class="fleet"></div><details><summary>查看环境、物品和技能定义</summary><pre id="domain"></pre></details></section>
+<section><h2>输入任务</h2><div class="controls"><label>参考任务<select id="sample"></select></label><label>场景变体<select id="variant"></select></label><label>任务图来源<select id="mode"><option value="llm">真实大模型抽取</option><option value="reference">参考任务图回放</option></select></label><label>知识来源<select id="policy"><option value="required">实时知识图谱（必须可用）</option><option value="local">本地定义（离线核验）</option></select></label></div><textarea id="text" rows="5" aria-label="自然语言任务"></textarea><p id="context"></p><p class="hint">场景变体中的观察值是声明的演示输入。参考回放使用已定义任务图；修改文本后请选择真实大模型抽取。</p><button id="run">生成并运行任务图</button><p id="status" role="status" aria-live="polite">等待运行</p></section>
+<section><div class="bar"><h2>任务图</h2><button id="download" disabled>下载本次结果</button></div><div id="provenance" class="hint"></div><div id="graph" class="graph"><p>运行后显示节点、先后依赖、条件和观察记录。</p></div></section>
+<section><h2>分配与约束核验</h2><div class="table-wrap"><table><thead><tr><th>节点</th><th>技能</th><th>机器人</th><th>状态</th><th>开始 / 结束</th><th>消费记录</th></tr></thead><tbody id="rows"></tbody></table></div><details><summary>候选机器人及拒绝原因</summary><pre id="candidates"></pre></details><details><summary>完整运行记录</summary><pre id="result"></pre></details></section>
+</main><script type="module" src="/src/foundation.js"></script></body></html>
