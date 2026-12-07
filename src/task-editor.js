@@ -86,13 +86,21 @@ async function validateAndPlan(planning) {
 async function generate() {
   const text = $('description').value.trim(); if (!text) return say('请先描述需要完成的任务。', true);
   if (!catalog) return say('请先等待任务库连接成功。', true);
-  const token = state.token(); $('generate').disabled = true; say('正在调用语言模型生成草稿…');
-  try { const data = await api('generate', {text,draft:{id:'language-draft',revision:state.revision,origin:'model',source_text:text}});
+  const token = state.token(), mode = $('generate-mode')?.value ?? 'auto'; $('generate').disabled = true; say(mode === 'static_dag' ? '正在调用语言模型生成静态 DAG 草稿…' : '正在调用语言模型与分层意图编译器生成草稿…');
+  try { const data = await api('generate', {text,mode,draft:{id:'language-draft',revision:state.revision,origin:'model',source_text:text}});
     if (!state.accepts(token)) return say('编辑期间任务已改变，生成结果未覆盖当前草稿。请重新生成。');
     const questions = data.questions ?? [];
     if (data.status !== 'DRAFT' || !data.graph) { $('generation-note').textContent = questions.map(q => typeof q === 'string' ? q : q.message ?? JSON.stringify(q)).join('；') || '模型未生成可编辑草稿，请补充描述后重试。'; say(data.status === 'NEEDS_CLARIFICATION' ? '请补充说明后再次生成。' : '模型生成未完成，当前任务保持原样。', true); return; }
     const doc = readDocument(data.graph, catalog); doc.metadata = {id:data.draft.id,generated_draft_id:data.draft.id,origin:'model',source_text:text,original_graph_hash:data.graph_hash,model_original:clone(data.graph),model:clone(data.model ?? {}),manually_edited:false};
-    state.apply(doc,true,'load'); selection = null; autoLayout(); draft(); render(); $('generation-note').textContent = `已生成草稿${data.model?.new_model_call ? ' · 来自本次真实模型调用' : ''}。请检查参数和顺序，再校验与规划。`; say('语言任务已进入编辑器，尚未规划或执行。');
+    state.apply(doc,true,'load'); selection = null; autoLayout(); draft(); render();
+    const hs = data.hierarchical_summary;
+    if (hs) {
+      const reuseInfo = hs.reused_merges?.length ? ` · 合并复用 ${hs.reused_merges.length} 组` : '';
+      $('generation-note').textContent = `已通过分层意图编译与联合择优生成草稿（业务目录 ${hs.catalog} · 展开 ${hs.member_count} 个备选方案，择优选取 ${hs.selected_member_id}${reuseInfo} · 共 ${hs.physical_task_count} 项物理作业 · 联合预估 ${hs.estimated_makespan_s} s）。请核对下方任务图，再校验与规划。`;
+    } else {
+      $('generation-note').textContent = `已生成草稿${data.model?.new_model_call ? ' · 来自本次真实模型调用' : ''}。请检查参数和顺序，再校验与规划。`;
+    }
+    say('语言任务已进入编辑器，尚未规划或执行。');
   } catch (error) { if (state.accepts(token)) say(`生成未完成：${error.message}。当前草稿已保留。`, true); }
   finally { $('generate').disabled = !catalog; }
 }
